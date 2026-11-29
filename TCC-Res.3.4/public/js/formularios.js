@@ -113,7 +113,18 @@
     el('matricula').value = usuario.matricula || '';
   }
 
+  // Destaca as opções marcadas com uma classe (compatível com todos os navegadores,
+  // sem depender do seletor :has()).
+  function ligarDestaqueRestricoes() {
+    document.getElementById('opcoes-restricoes').addEventListener('change', (e) => {
+      if (e.target.matches('input[name="restricao"]')) {
+        e.target.closest('.opcao-restricao')?.classList.toggle('marcado', e.target.checked);
+      }
+    });
+  }
+
   function iniciar(user) {
+    ligarDestaqueRestricoes();
     usuario = user;
     preencherComUsuario();
     carregarOpcoes();

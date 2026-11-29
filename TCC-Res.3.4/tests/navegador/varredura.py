@@ -21,13 +21,24 @@ def api(method, path, body=None, token=None):
         return e.code, json.loads(e.read().decode() or "null")
 
 # Prepara contas: nutricionista e aluno
-api("POST", "/nutricionistas", {"nome":"Nutri Teste","email":"nutri@ifrj.com","senha":"segredo1","codigoAutorizacao":"CODIGO-TESTE-E2E"})
-api("POST", "/alunos", {"nome":"Ana Aluna","email":"ana@aluno.com","senha":"segredo1","matricula":"2026001"})
-_, nlog = api("POST", "/login", {"email":"nutri@ifrj.com","senha":"segredo1"})
-_, alog = api("POST", "/login", {"email":"ana@aluno.com","senha":"segredo1"})
+api("POST", "/nutricionistas", {"nome":"Nutri Teste","email":"nutri@gmail.com","senha":"segredo1","codigoAutorizacao":"CODIGO-TESTE-E2E"})
+api("POST", "/alunos", {"nome":"Ana Aluna","email":"ana@gmail.com","senha":"segredo1","matricula":"2026001"})
+import os, re
+ARQ = os.environ.get("EMAILS_FILE", os.path.join(os.path.dirname(__file__), "..", "..", ".dados-local", "emails.jsonl"))
+def confirmar(email):
+    if not os.path.exists(ARQ): return
+    links=[]
+    for linha in open(ARQ, encoding="utf-8"):
+        m=json.loads(linha)
+        if m["para"]==email and m["assunto"].startswith("Confirme"):
+            links.append(re.search(r"token=([\w-]+)", m["html"]).group(1))
+    if links: api("POST","/verificar-email",{"token":links[-1]})
+confirmar("nutri@gmail.com"); confirmar("ana@gmail.com")
+_, nlog = api("POST", "/login", {"email":"nutri@gmail.com","senha":"segredo1"})
+_, alog = api("POST", "/login", {"email":"ana@gmail.com","senha":"segredo1"})
 NUTRI = nlog; ALUNO = alog
 
-PUBLICAS = ["/", "/comentarios.html", "/formularios.html", "/avisos.html", "/contato.html", "/login.html", "/cadastro.html"]
+PUBLICAS = ["/", "/comentarios.html", "/formularios.html", "/avisos.html", "/contato.html", "/login.html", "/cadastro.html", "/verificar.html"]
 ADMIN = ["/admin/", "/admin/cardapio.html", "/admin/pratos.html", "/admin/prato.html", "/admin/contagem.html",
          "/admin/presencas.html", "/admin/comentarios.html", "/admin/formularios.html", "/admin/avisos.html", "/admin/contato.html"]
 

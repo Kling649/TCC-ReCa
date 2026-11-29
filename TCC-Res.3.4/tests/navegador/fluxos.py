@@ -34,6 +34,22 @@ def check(nome, cond, extra=""):
     print(("PASSOU  " if cond else "FALHOU  ") + nome + (f"  [{extra}]" if extra and not cond else ""))
     if not cond: FALHAS.append(nome)
 
+
+def confirmar_email_api(email):
+    """Confirma o e-mail de uma conta de teste usando o link gravado na caixa de e-mails local."""
+    arq = os.environ.get("EMAILS_FILE", os.path.join(os.path.dirname(__file__), "..", "..", ".dados-local", "emails.jsonl"))
+    if not os.path.exists(arq):
+        return
+    import re
+    links = []
+    with open(arq, encoding="utf-8") as f:
+        for linha in f:
+            m = json.loads(linha)
+            if m["para"] == email and m["assunto"].startswith("Confirme"):
+                links.append(re.search(r"token=([\w-]+)", m["html"]).group(1))
+    if links:
+        api("POST", "/verificar-email", {"token": links[-1]})
+
 async def aceitar(dialog):
     print(f"        (diálogo: {dialog.type} — {dialog.message[:70]!r})")
     await dialog.accept()
@@ -54,7 +70,7 @@ async def fluxo_aluno(b):
     ctx, pg = await novo(b)
     # 1. Login pela tela
     await pg.goto(BASE + "/login.html", wait_until="networkidle")
-    await pg.fill("#email", "ana@aluno.com"); await pg.fill("#senha", "segredo1")
+    await pg.fill("#email", "ana@gmail.com"); await pg.fill("#senha", "segredo1")
     await pg.click("#btn-entrar")
     await pg.wait_for_url(BASE + "/", timeout=8000)
     await pg.wait_for_selector(".menu-usuario", state="attached")
@@ -143,7 +159,7 @@ async def fluxo_nutri(b):
     print("\n=== FLUXO NUTRICIONISTA ===")
     ctx, pg = await novo(b)
     await pg.goto(BASE + "/login.html", wait_until="networkidle")
-    await pg.fill("#email", "nutri@ifrj.com"); await pg.fill("#senha", "segredo1")
+    await pg.fill("#email", "nutri@gmail.com"); await pg.fill("#senha", "segredo1")
     await pg.click("#btn-entrar")
     await pg.wait_for_url(BASE + "/admin/", timeout=8000)
     await pg.wait_for_selector("#indicadores .indicador", timeout=8000)
@@ -194,20 +210,27 @@ async def fluxo_nutri(b):
     check("resumo do dia mostra excedente salvo", "Excedente" in mini and "2" in mini, mini[:80])
     # Quinta: declarados > 0 (aluno agendou) -> valor muito grande pede confirmação
     cardapio_hoje = api("GET", "/cardapio/semana")[1]["dias"]
-    idx_agendado = [d["nome"] for d in cardapio_hoje].index(DIA_AGENDADO)
+    nomes_dias = [d["nome"] for d in cardapio_hoje]
+    # Em fim de semana não há dia aberto para agendar: o roteiro usa o primeiro dia da semana.
+    idx_agendado = nomes_dias.index(DIA_AGENDADO) if DIA_AGENDADO in nomes_dias else 0
+    if DIA_AGENDADO is None:
+        DIA_AGENDADO_EFETIVO = nomes_dias[0]
+    else:
+        DIA_AGENDADO_EFETIVO = DIA_AGENDADO
     await pg.click(f'.dia-botao[data-indice="{idx_agendado}"]'); await pg.wait_for_timeout(500)
     declarados = int((await pg.text_content("#declarados")).strip() or 0)
-    check(f"declarados de {DIA_AGENDADO} = 1 (o aluno agendou)", declarados == 1, str(declarados))
+    if DIA_AGENDADO is not None:
+        check(f"declarados de {DIA_AGENDADO} = 1 (o aluno agendou)", declarados == 1, str(declarados))
     await pg.fill("#efetivados", "")
     await pg.fill("#efetivados", "20")
     await pg.click("#salvar"); await pg.wait_for_timeout(1000)
-    res_q = [d for d in api("GET", "/presencas/resumo", None, NUTRI["token"])[1]["dias"] if d["dia"] == DIA_AGENDADO][0]
+    res_q = [d for d in api("GET", "/presencas/resumo", None, NUTRI["token"])[1]["dias"] if d["dia"] == DIA_AGENDADO_EFETIVO][0]
     check("valor muito diferente pediu confirmação e foi salvo após 'OK' (efetivados=20)", res_q["efetivados"] == 20, str(res_q))
     # Validação: valor inválido não salva
     await pg.fill("#efetivados", "-3"); await pg.click("#salvar"); await pg.wait_for_timeout(300)
     await pg.click("#salvar"); await pg.wait_for_timeout(300)
     check("valor negativo é recusado com mensagem", "números" in (await pg.text_content("#erro-contagem")), (await pg.text_content("#erro-contagem")))
-    res_q2 = [d for d in api("GET", "/presencas/resumo", None, NUTRI["token"])[1]["dias"] if d["dia"] == DIA_AGENDADO][0]
+    res_q2 = [d for d in api("GET", "/presencas/resumo", None, NUTRI["token"])[1]["dias"] if d["dia"] == DIA_AGENDADO_EFETIVO][0]
     check("valor inválido NÃO foi enviado ao servidor (continua 20)", res_q2["efetivados"] == 20)
 
     # Presenças (resumo)
@@ -253,10 +276,12 @@ async def fluxo_nutri(b):
 async def main():
     global NUTRI, ALUNO
     # Garante as contas de teste (no banco limpo elas não existem).
-    api("POST", "/nutricionistas", {"nome": "Nutri Teste", "email": "nutri@ifrj.com", "senha": "segredo1", "codigoAutorizacao": "CODIGO-TESTE-E2E"})
-    api("POST", "/alunos", {"nome": "Ana Aluna", "email": "ana@aluno.com", "senha": "segredo1", "matricula": "2026001"})
-    _, n = api("POST", "/login", {"email": "nutri@ifrj.com", "senha": "segredo1"}); NUTRI = n
-    _, a = api("POST", "/login", {"email": "ana@aluno.com", "senha": "segredo1"}); ALUNO = a
+    api("POST", "/nutricionistas", {"nome": "Nutri Teste", "email": "nutri@gmail.com", "senha": "segredo1", "codigoAutorizacao": "CODIGO-TESTE-E2E"})
+    api("POST", "/alunos", {"nome": "Ana Aluna", "email": "ana@gmail.com", "senha": "segredo1", "matricula": "2026001"})
+    confirmar_email_api("nutri@gmail.com")
+    confirmar_email_api("ana@gmail.com")
+    _, n = api("POST", "/login", {"email": "nutri@gmail.com", "senha": "segredo1"}); NUTRI = n
+    _, a = api("POST", "/login", {"email": "ana@gmail.com", "senha": "segredo1"}); ALUNO = a
     # Massa de dados: 12 comentários (testa "Ver mais" e paginação) e a restrição da aluna
     for i in range(12):
         api("POST", "/comentarios", {"diaRefeicao": ["Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira"][i % 5], "avaliacao": (i % 5) + 1, "texto": f"Comentário de teste número {i+1} sobre o almoço."}, None)

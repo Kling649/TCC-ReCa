@@ -7,7 +7,8 @@
 // =====================================================================
 
 import { HttpErro, jsonResp, lerJson } from './lib/http.js';
-import { gerarHashSenha, verificarSenha, gerarToken, textosIguais } from './lib/seguranca.js';
+import { gerarHashSenha, verificarSenha, gerarToken, textosIguais, sha256Hex } from './lib/seguranca.js';
+import { validarDominioEmail, enviarEmail, mensagemVerificacao } from './lib/email.js';
 import * as V from './lib/validacao.js';
 import * as T from './lib/tempo.js';
 
@@ -269,7 +270,7 @@ function parametroSeguro(valor) {
   }
 }
 
-async function tratarApi(request, env, url) {
+async function tratarApi(request, env, url, ctx) {
   const caminho = url.pathname.replace(/\/+$/, '') || '/';
   let caminhoExiste = false;
 
@@ -284,7 +285,7 @@ async function tratarApi(request, env, url) {
       params[nome] = parametroSeguro(m[i + 1]);
     });
     const usuario = await autenticar(request, env.DB, r.acesso);
-    return r.handler({ request, env, db: env.DB, url, params, usuario });
+    return r.handler({ request, env, db: env.DB, url, params, usuario, ctx });
   }
 
   if (caminhoExiste) throw new HttpErro(405, 'Método não permitido para este endereço.');
@@ -301,12 +302,12 @@ function respostaDeErro(erro) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
       if (url.pathname.startsWith('/uploads/')) return await servirUpload(request, env, url.pathname);
       if (!url.pathname.startsWith('/api')) return env.ASSETS.fetch(request);
-      return await tratarApi(request, env, url);
+      return await tratarApi(request, env, url, ctx);
     } catch (erro) {
       return respostaDeErro(erro);
     }
@@ -332,10 +333,51 @@ rota('GET', '/api/health', 'publico', async ({ db }) => {
 // CONTAS E SESSÕES
 // =====================================================================
 
-rota('POST', '/api/alunos', 'publico', async ({ request, db }) => {
+const SEGUNDOS_ENTRE_REENVIOS = 120;
+const HORAS_VALIDADE_CONFIRMACAO = 24;
+
+/** Origem do site (ex.: https://tcc-restaurante-ifrj.usuario.workers.dev), usada nos links dos e-mails. */
+const origemDo = (url) => url.origin;
+
+/** Cria um link de confirmação novo (o anterior, se existir, deixa de valer). Guarda só o hash. */
+async function criarLinkConfirmacao(db, idUser, origem) {
+  await executar(db, 'DELETE FROM TokensEmail WHERE id_user = ?', idUser);
+  const token = gerarToken();
+  const agora = new Date();
+  await executar(
+    db,
+    'INSERT INTO TokensEmail (id_user, token_hash, criado_em, expira_em) VALUES (?, ?, ?, ?)',
+    idUser, await sha256Hex(token), T.timestampBR(agora),
+    T.timestampBR(new Date(agora.getTime() + HORAS_VALIDADE_CONFIRMACAO * 3600 * 1000)),
+  );
+  return `${origem}/verificar.html?token=${token}`;
+}
+
+/** Envia o e-mail de confirmação. Retorna false se não foi possível enviar. */
+async function enviarConfirmacao(env, db, usuario, origem) {
+  const link = await criarLinkConfirmacao(db, usuario.id_user, origem);
+  try {
+    const { modo } = await enviarEmail(env, { para: usuario.email, ...mensagemVerificacao({ nome: usuario.nome, link }) });
+    return modo !== 'nao-configurado';
+  } catch (erro) {
+    console.error('Falha ao enviar confirmação:', erro);
+    return false;
+  }
+}
+
+/** Respostas de cadastro: a conta fica pendente até a confirmação do e-mail. */
+function respostaCadastroPendente(usuario, emailEnviado) {
+  const aviso = emailEnviado
+    ? `Cadastro feito! Enviamos um e-mail de confirmação para ${usuario.email}. Clique no link para poder entrar.`
+    : `Cadastro feito, mas não foi possível enviar o e-mail de confirmação agora. Use "Reenviar confirmação" em alguns minutos.`;
+  return jsonResp({ ...usuarioDto(usuario), mensagem: aviso, emailEnviado, precisaVerificar: true }, 201);
+}
+
+rota('POST', '/api/alunos', 'publico', async ({ request, env, db, url }) => {
   const dados = await lerJson(request);
   const nome = V.texto(dados.nome, { min: 2, max: 100, campo: 'Nome' });
   const email = V.email(dados.email);
+  validarDominioEmail(email, env);
   const senha = V.senha(dados.senha);
   const matricula = V.texto(dados.matricula, { min: 1, max: 30, campo: 'Matrícula' });
 
@@ -344,16 +386,21 @@ rota('POST', '/api/alunos', 'publico', async ({ request, db }) => {
   }
   const res = await executar(
     db,
-    'INSERT INTO Users (nome, email, senha, tipo_usuario, matricula, data_cadastro) VALUES (?, ?, ?, ?, ?, ?)',
-    nome, email, await gerarHashSenha(senha), 'aluno', matricula, T.timestampBR(),
+    `INSERT INTO Users (nome, email, senha, tipo_usuario, matricula, data_cadastro, email_verificado)
+     VALUES (?, ?, ?, 'aluno', ?, ?, 0)`,
+    nome, email, await gerarHashSenha(senha), matricula, T.timestampBR(),
   );
-  return jsonResp(
-    usuarioDto({ id_user: res.meta.last_row_id, nome, email, matricula, tipo_usuario: 'aluno' }),
-    201,
-  );
+  const usuario = { id_user: res.meta.last_row_id, nome, email, matricula, tipo_usuario: 'aluno' };
+  const emailEnviado = await enviarConfirmacao(env, db, usuario, origemDo(url));
+  return respostaCadastroPendente(usuario, emailEnviado);
 });
 
-rota('POST', '/api/nutricionistas', 'publico', async ({ request, env, db }) => {
+/**
+ * Cadastro de nutricionista. O código de autorização é SEMPRE obrigatório
+ * (segredo TCC_CODIGO_NUTRICIONISTA, compartilhado entre as nutricionistas).
+ * Qualquer nutricionista pode se cadastrar com ele, sem precisar estar logada.
+ */
+rota('POST', '/api/nutricionistas', 'publico', async ({ request, env, db, url }) => {
   const codigoCorreto = env.TCC_CODIGO_NUTRICIONISTA;
   if (!codigoCorreto) {
     throw new HttpErro(503, 'O código de cadastro da nutricionista ainda não foi configurado no servidor.');
@@ -361,10 +408,12 @@ rota('POST', '/api/nutricionistas', 'publico', async ({ request, env, db }) => {
   const dados = await lerJson(request);
   const nome = V.texto(dados.nome, { min: 2, max: 100, campo: 'Nome' });
   const email = V.email(dados.email);
+  validarDominioEmail(email, env);
   const senha = V.senha(dados.senha);
   const codigo = typeof dados.codigoAutorizacao === 'string' ? dados.codigoAutorizacao.trim() : '';
 
-  if (!codigo || !(await textosIguais(codigo, codigoCorreto))) {
+  if (!codigo) throw new HttpErro(403, 'Informe o código de autorização da nutricionista.');
+  if (!(await textosIguais(codigo, codigoCorreto))) {
     throw new HttpErro(403, 'Código de autorização inválido.');
   }
   if (await um(db, 'SELECT 1 AS ok FROM Users WHERE email = ?', email)) {
@@ -372,13 +421,51 @@ rota('POST', '/api/nutricionistas', 'publico', async ({ request, env, db }) => {
   }
   const res = await executar(
     db,
-    'INSERT INTO Users (nome, email, senha, tipo_usuario, matricula, data_cadastro) VALUES (?, ?, ?, ?, ?, ?)',
-    nome, email, await gerarHashSenha(senha), 'nutricionista', null, T.timestampBR(),
+    `INSERT INTO Users (nome, email, senha, tipo_usuario, matricula, data_cadastro, email_verificado)
+     VALUES (?, ?, ?, 'nutricionista', NULL, ?, 0)`,
+    nome, email, await gerarHashSenha(senha), T.timestampBR(),
   );
-  return jsonResp(
-    usuarioDto({ id_user: res.meta.last_row_id, nome, email, matricula: null, tipo_usuario: 'nutricionista' }),
-    201,
+  const usuario = { id_user: res.meta.last_row_id, nome, email, matricula: null, tipo_usuario: 'nutricionista' };
+  const emailEnviado = await enviarConfirmacao(env, db, usuario, origemDo(url));
+  return respostaCadastroPendente(usuario, emailEnviado);
+});
+
+/** Confirma o e-mail pelo link recebido. */
+rota('POST', '/api/verificar-email', 'publico', async ({ request, db }) => {
+  const dados = await lerJson(request);
+  const token = typeof dados.token === 'string' ? dados.token.trim() : '';
+  if (!token || token.length > 200) throw new HttpErro(400, 'Link inválido.');
+  const linha = await um(
+    db,
+    'SELECT id_user, expira_em FROM TokensEmail WHERE token_hash = ?',
+    await sha256Hex(token),
   );
+  if (!linha || linha.expira_em <= T.timestampBR()) {
+    throw new HttpErro(400, 'Este link é inválido ou expirou. Peça um novo na tela de confirmação.');
+  }
+  await db.batch([
+    preparar(db, 'UPDATE Users SET email_verificado = 1 WHERE id_user = ?', linha.id_user),
+    preparar(db, 'DELETE FROM TokensEmail WHERE id_user = ?', linha.id_user),
+  ]);
+  return jsonResp({ mensagem: 'E-mail confirmado! Agora você já pode entrar.' });
+});
+
+/** Envia de novo o link de confirmação. Resposta genérica para não revelar quais e-mails existem. */
+rota('POST', '/api/verificar-email/reenviar', 'publico', async ({ request, env, db, url }) => {
+  const dados = await lerJson(request);
+  const email = typeof dados.email === 'string' ? dados.email.trim().toLowerCase() : '';
+  const resposta = 'Se este e-mail tiver um cadastro aguardando confirmação, enviamos um novo link. Verifique a caixa de entrada e o spam.';
+  const usuario = email
+    ? await um(db, 'SELECT id_user, nome, email FROM Users WHERE email = ? AND email_verificado = 0', email)
+    : null;
+  if (!usuario) return jsonResp({ mensagem: resposta });
+
+  const ultimo = await um(db, 'SELECT criado_em FROM TokensEmail WHERE id_user = ? ORDER BY id_token DESC LIMIT 1', usuario.id_user);
+  if (ultimo && Date.now() - Date.parse(ultimo.criado_em) < SEGUNDOS_ENTRE_REENVIOS * 1000) {
+    throw new HttpErro(429, 'Aguarde 2 minutos antes de pedir outro e-mail.');
+  }
+  await enviarConfirmacao(env, db, usuario, origemDo(url));
+  return jsonResp({ mensagem: resposta });
 });
 
 rota('POST', '/api/login', 'publico', async ({ request, db }) => {
@@ -389,6 +476,13 @@ rota('POST', '/api/login', 'publico', async ({ request, db }) => {
   const linha = email ? await um(db, 'SELECT * FROM Users WHERE email = ?', email) : null;
   if (!linha || !(await verificarSenha(senhaDigitada, linha.senha))) {
     throw new HttpErro(401, 'E-mail ou senha inválidos.');
+  }
+
+  if (!linha.email_verificado) {
+    return jsonResp({
+      mensagem: 'Confirme seu e-mail antes de entrar. Verifique a caixa de entrada e o spam, ou peça um novo link.',
+      precisaVerificar: true,
+    }, 403);
   }
 
   // Senha antiga (SHA-256 sem sal): regrava no formato novo, sem exigir nada do usuário.
@@ -941,6 +1035,8 @@ rota('POST', '/api/avisos', 'nutricionista', async ({ request, db }) => {
     texto, tipo, T.expiracaoDoAviso(expiracao, agora), T.timestampBR(agora),
   );
   const criado = await um(db, 'SELECT * FROM Avisos WHERE id_aviso = ?', res.meta.last_row_id);
+  // E-mail em segundo plano: a resposta não espera o envio. Só recebem alunos cadastrados
+  // ANTES deste aviso (avisos antigos nunca são reenviados a quem entrou depois).
   return jsonResp(avisoDto(criado), 201);
 });
 

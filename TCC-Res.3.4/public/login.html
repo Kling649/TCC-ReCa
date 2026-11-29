@@ -15,7 +15,7 @@
 
     <section class="cartao janela-login" aria-labelledby="titulo-login">
       <h2 class="sr-only" id="titulo-login">Dados de acesso</h2>
-      <div class="mensagem sucesso" id="msg-cadastrado" hidden>Conta criada com sucesso! Agora é só entrar.</div>
+      <div class="mensagem sucesso" id="msg-cadastrado" hidden></div>
       <form class="formulario" id="form-login" novalidate style="margin-top:12px">
         <div class="campo" id="campo-email">
           <label for="email">E-mail</label>
@@ -32,7 +32,20 @@
           <button type="submit" class="btn btn-grande btn-bloco" id="btn-entrar">Entrar</button>
         </div>
       </form>
-      <p class="rodape-form nota">Não tem uma conta? <a href="/cadastro.html">Cadastre-se</a></p>
+
+      <!-- Aparece quando o login é recusado por e-mail ainda não confirmado -->
+      <div id="bloco-reenvio" hidden style="margin-top:14px">
+        <form class="formulario" id="form-reenvio" novalidate>
+          <div class="campo">
+            <label for="email-reenvio">Reenviar o link de confirmação</label>
+            <input id="email-reenvio" type="email" inputmode="email">
+          </div>
+          <button type="submit" class="btn btn-secundario btn-bloco" id="btn-reenviar">Reenviar confirmação</button>
+          <div class="mensagem" id="msg-reenvio" hidden></div>
+        </form>
+      </div>
+
+      <p class="rodape-form nota" style="text-align:center;margin-top:16px">Não tem uma conta? <a href="/cadastro.html">Criar conta</a></p>
     </section>
   </main>
   <script src="/js/comum.js" defer></script>

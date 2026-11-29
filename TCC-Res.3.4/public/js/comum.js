@@ -165,12 +165,17 @@
   }
 
   /** Caminho sem "index.html" e sem barra final extra, para comparar com o menu. */
+  // Aceita /pagina, /pagina.html e /pasta/ como a mesma página (o Cloudflare serve URLs limpas).
+  function normalizarCaminho(caminho) {
+    return caminho.replace(/index\.html$/, '').replace(/\.html$/, '');
+  }
+
   function caminhoAtual() {
-    return location.pathname.replace(/index\.html$/, '');
+    return normalizarCaminho(location.pathname);
   }
 
   function normalizarHref(href) {
-    return href.replace(/index\.html$/, '');
+    return normalizarCaminho(href);
   }
 
   // ------------------------------------------------------------------
@@ -256,9 +261,29 @@
   let rejeitarPronto;
   const pronto = new Promise((resolve, reject) => { resolverPronto = resolve; rejeitarPronto = reject; });
 
+  /** Limita o tempo de uma promessa: se passar do prazo, resolve com `padrao`. */
+  function comPrazo(promessa, ms, padrao) {
+    return new Promise((resolve) => {
+      const relogio = setTimeout(() => resolve(padrao), ms);
+      promessa.then(
+        (valor) => { clearTimeout(relogio); resolve(valor); },
+        () => { clearTimeout(relogio); resolve(padrao); },
+      );
+    });
+  }
+
+  /**
+   * Inicialização da página. NUNCA pode travar: a página sempre aparece e a promessa
+   * `pronto` sempre é resolvida (ou rejeitada, no caso de acesso negado).
+   */
   async function iniciar() {
     const area = document.body.dataset.area === 'admin' ? 'admin' : 'publica';
-    const usuario = await validarSessao();
+    let usuario = null;
+    try {
+      usuario = await comPrazo(validarSessao(), 4000, null);
+    } catch (erro) {
+      console.error('Falha ao validar sessão:', erro);
+    }
 
     if (area === 'admin') {
       if (!usuario) {
@@ -275,8 +300,12 @@
       }
     }
 
-    const avisos = await contarAvisosNaoLidos(usuario);
-    montarMenu(area, usuario, avisos);
+    try {
+      const avisos = await comPrazo(contarAvisosNaoLidos(usuario), 4000, 0);
+      montarMenu(area, usuario, avisos);
+    } catch (erro) {
+      console.error('Falha ao montar o menu:', erro);
+    }
     document.body.classList.remove('carregando');
     resolverPronto(usuario);
   }
@@ -316,9 +345,12 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
+    // Segurança extra: mesmo que algo falhe, a página aparece após 6 segundos.
+    setTimeout(() => document.body.classList.remove('carregando'), 6000);
     iniciar().catch((erro) => {
       console.error(erro);
       document.body.classList.remove('carregando');
+      resolverPronto(null);
     });
   });
 })();

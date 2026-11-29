@@ -150,6 +150,41 @@ Depois, no `wrangler.jsonc`, remova as barras `//` da linha `r2_buckets` (e acer
 
 ---
 
+## 6a. Cadastro e confirmação de e-mail (versão 3.5)
+
+**Cadastro de nutricionista:** sempre pede o código de autorização (segredo `TCC_CODIGO_NUTRICIONISTA`). O código é compartilhado entre as nutricionistas, então qualquer uma pode se cadastrar sozinha, sem depender de outra pessoa.
+
+**Domínios aceitos:** provedores comuns (Gmail, Hotmail/Outlook, Yahoo, iCloud, UOL, Terra, IG, Globo, AOL), além de ProtonMail (`proton.me`, `protonmail.com`, `pm.me`) e DuckMail (`duck.com`, `duckmail.sbs`). Para aceitar outro domínio, acrescente-o na variável `EMAIL_DOMINIOS_EXTRAS`.
+
+**Confirmação de e-mail:** toda conta nova só entra depois de clicar no link enviado por e-mail (vale 24 horas). O link nunca aparece na resposta da API.
+
+### Configuração do envio de e-mail (uma vez)
+
+O Worker envia os e-mails pela API do **Resend** (https://resend.com, plano gratuito). Passos:
+
+1. Crie uma conta no Resend e gere uma **API Key**.
+2. Para enviar a partir do seu próprio domínio, adicione-o em *Domains* e cadastre os registros DNS que o Resend indicar. Enquanto isso não for feito, pode usar o remetente de teste `onboarding@resend.dev` (ele só envia para o e-mail da própria conta Resend).
+3. Grave os segredos no Cloudflare:
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put EMAIL_REMETENTE        # ex.: Restaurante IFRJ <avisos@seudominio.com>
+```
+
+4. Opcional: `npx wrangler secret put EMAIL_DOMINIOS_EXTRAS` com domínios extras separados por vírgula.
+
+Sem `RESEND_API_KEY`, o cadastro funciona, mas nenhum e-mail sai. Os links aparecem apenas no log do Worker (`npx wrangler tail`). Use isso só para testes.
+
+### Atualizar o banco existente
+
+A versão 3.5 acrescenta a migração `0003_verificacao_email.sql`. Para aplicá-la no banco que já está no ar:
+
+```bash
+npm run db:migrar:remoto
+```
+
+As contas que já existiam continuam válidas, porque ganharam e-mail confirmado automaticamente. A migração também cria uma coluna de preferência de avisos por e-mail (`receber_avisos_email`), que não é mais usada e pode ser ignorada.
+
 ## 6. Primeiro acesso
 
 1. Abra o site e clique em **Entrar → Cadastre-se**.
@@ -188,7 +223,7 @@ A semana vai de **segunda a sexta**. Os agendamentos valem para a semana atual e
 npm test
 ```
 
-Roda 57 testes da API sobre um banco SQLite real: cadastro e login, perfis de acesso, cardápio, pratos, comentários, restrições, avisos, contagem de presenças e utilitários de data.
+Roda 66 testes da API sobre um banco SQLite real: cadastro e login, perfis de acesso, cardápio, pratos, comentários, restrições, avisos, contagem de presenças e utilitários de data.
 
 ---
 

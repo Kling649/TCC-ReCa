@@ -157,7 +157,9 @@
     el('lista-todos').innerHTML = '<p class="carregando-texto">Carregando…</p>';
     try { resumoAtual = await api('/comentarios/resumo'); } catch { /* usa o último resumo */ }
     montarFiltro();
-    el('janela-comentarios').showModal();
+    const janela = el('janela-comentarios');
+    if (typeof janela.showModal === 'function') janela.showModal();
+    else janela.setAttribute('open', ''); // navegadores antigos: abre sem a camada modal
     await carregarJanela({ acrescentar: false });
   }
 

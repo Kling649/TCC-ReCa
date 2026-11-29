@@ -5,8 +5,13 @@
 // Senhas antigas (TCC 3.3, SHA-256 hexadecimal sem sal): ainda são aceitas no
 // login e são regravadas no formato novo logo após o login bem-sucedido.
 
-// O WebCrypto do Cloudflare Workers aceita no máximo 100.000 iterações no PBKDF2.
-const ITERACOES = 100000;
+// Iterações para senhas NOVAS. O plano gratuito do Workers limita o tempo de CPU por
+// requisição a 10 ms; 100.000 iterações (~20 ms) podem estourar esse limite e fazer o
+// cadastro/login falhar. 20.000 fica dentro do limite e ainda usa sal. Aumente se o
+// seu plano for pago. Senhas antigas continuam verificando com as iterações gravadas.
+const ITERACOES_NOVAS = 20000;
+// Limite máximo aceito ao verificar uma senha gravada (teto do WebCrypto no Workers).
+const ITERACOES_MAXIMAS = 100000;
 
 const codificador = new TextEncoder();
 
@@ -43,11 +48,11 @@ export async function gerarHashSenha(senha) {
   const sal = crypto.getRandomValues(new Uint8Array(16));
   const chave = await crypto.subtle.importKey('raw', codificador.encode(senha), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: sal, iterations: ITERACOES, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: sal, iterations: ITERACOES_NOVAS, hash: 'SHA-256' },
     chave,
     256,
   );
-  return `pbkdf2$${ITERACOES}$${paraBase64(sal)}$${paraBase64(new Uint8Array(bits))}`;
+  return `pbkdf2$${ITERACOES_NOVAS}$${paraBase64(sal)}$${paraBase64(new Uint8Array(bits))}`;
 }
 
 /** Confere a senha digitada com o hash guardado (novo ou legado). */
@@ -58,7 +63,7 @@ export async function verificarSenha(senha, armazenado) {
     const partes = armazenado.split('$');
     if (partes.length !== 4) return false;
     const iteracoes = Number(partes[1]);
-    if (!Number.isInteger(iteracoes) || iteracoes < 1 || iteracoes > ITERACOES) return false;
+    if (!Number.isInteger(iteracoes) || iteracoes < 1 || iteracoes > ITERACOES_MAXIMAS) return false;
     const sal = deBase64(partes[2]);
     const esperado = deBase64(partes[3]);
     const chave = await crypto.subtle.importKey('raw', codificador.encode(senha), 'PBKDF2', false, ['deriveBits']);

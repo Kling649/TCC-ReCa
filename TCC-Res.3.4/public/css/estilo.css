@@ -591,7 +591,7 @@ table.tabela tfoot td { font-weight: 700; background: var(--bege); }
   display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px;
   background: var(--branco); border: 2px solid var(--borda); border-radius: 14px; cursor: pointer; font-weight: 600; color: var(--texto);
 }
-.opcao-restricao:has(input:checked) { border-color: var(--laranja); background: var(--laranja-claro); }
+.opcao-restricao.marcado { border-color: var(--laranja); background: var(--laranja-claro); }
 .opcao-restricao small { display: block; font-weight: 400; color: var(--texto-medio); font-size: 0.8rem; }
 .opcao-restricao input { width: 22px; height: 22px; min-height: 0; flex: 0 0 auto; }
 .grade-restricoes { display: grid; grid-template-columns: 1fr; gap: 16px; }
