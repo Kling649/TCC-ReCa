@@ -10,7 +10,7 @@
   <main class="container">
     <div class="cabecalho-pagina">
       <h1>Entrar</h1>
-      <p class="subtitulo">Acesse sua conta de aluno ou da nutricionista</p>
+      <p class="subtitulo">Acesse sua conta de aluno ou do nutricionista</p>
     </div>
 
     <section class="cartao janela-login" aria-labelledby="titulo-login">
@@ -32,18 +32,6 @@
           <button type="submit" class="btn btn-grande btn-bloco" id="btn-entrar">Entrar</button>
         </div>
       </form>
-
-      <!-- Aparece quando o login é recusado por e-mail ainda não confirmado -->
-      <div id="bloco-reenvio" hidden style="margin-top:14px">
-        <form class="formulario" id="form-reenvio" novalidate>
-          <div class="campo">
-            <label for="email-reenvio">Reenviar o link de confirmação</label>
-            <input id="email-reenvio" type="email" inputmode="email">
-          </div>
-          <button type="submit" class="btn btn-secundario btn-bloco" id="btn-reenviar">Reenviar confirmação</button>
-          <div class="mensagem" id="msg-reenvio" hidden></div>
-        </form>
-      </div>
 
       <p class="rodape-form nota" style="text-align:center;margin-top:16px">Não tem uma conta? <a href="/cadastro.html">Criar conta</a></p>
     </section>

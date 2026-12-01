@@ -26,7 +26,7 @@ TCC-Res.3.4/
 │   └── lib/                datas (fuso de Brasília), senhas, validações, respostas
 ├── public/                 site (HTML, CSS, JS, imagens) — servido pelo Cloudflare
 │   ├── index.html … sair.html          páginas públicas
-│   ├── admin/                          área da nutricionista
+│   ├── admin/                          área do nutricionista
 │   ├── css/estilo.css
 │   └── js/                             scripts de cada página + comum.js
 └── tests/                  testes automatizados e servidor local
@@ -61,7 +61,7 @@ copy .dev.vars.example .dev.vars        (Windows)
 cp .dev.vars.example .dev.vars          (Linux/macOS)
 ```
 
-Abra `.dev.vars` e troque `TROQUE-ESTE-CODIGO-PRIVADO` por um código da equipe. Esse é o código que a nutricionista informa no cadastro.
+Abra `.dev.vars` e troque `TROQUE-ESTE-CODIGO-PRIVADO` por um código da equipe. Esse é o código que o nutricionista informa no cadastro.
 
 Depois, rode:
 
@@ -120,7 +120,7 @@ npm run db:migrar:remoto
 
 Isso aplica `migrations/0001_schema.sql` e `migrations/0002_seed.sql`. Se rodar de novo, o Cloudflare não repete o que já foi aplicado.
 
-### 5.4. Definir o código da nutricionista (segredo)
+### 5.4. Definir o código do nutricionista (segredo)
 
 ```bash
 npx wrangler secret put TCC_CODIGO_NUTRICIONISTA
@@ -138,7 +138,7 @@ Ao final aparece o endereço do site, algo como `https://tcc-restaurante-ifrj.SE
 
 ### 5.6. Fotos dos pratos (opcional)
 
-Sem este passo, a nutricionista pode usar um **link `https://` da foto** no cadastro do prato, e tudo continua funcionando.
+Sem este passo, o nutricionista pode usar um **link `https://` da foto** no cadastro do prato, e tudo continua funcionando.
 
 Para permitir o envio de arquivos:
 
@@ -150,47 +150,20 @@ Depois, no `wrangler.jsonc`, remova as barras `//` da linha `r2_buckets` (e acer
 
 ---
 
-## 6a. Cadastro e confirmação de e-mail (versão 3.5)
+## 6a. Cadastro (versão 3.5)
 
-**Cadastro de nutricionista:** sempre pede o código de autorização (segredo `TCC_CODIGO_NUTRICIONISTA`). O código é compartilhado entre as nutricionistas, então qualquer uma pode se cadastrar sozinha, sem depender de outra pessoa.
+**Cadastro de aluno:** informe nome, e-mail, senha e matrícula. A conta fica liberada na hora; não há confirmação por e-mail, porque o sistema não envia e-mails.
 
-**Domínios aceitos:** provedores comuns (Gmail, Hotmail/Outlook, Yahoo, iCloud, UOL, Terra, IG, Globo, AOL), além de ProtonMail (`proton.me`, `protonmail.com`, `pm.me`) e DuckMail (`duck.com`, `duckmail.sbs`). Para aceitar outro domínio, acrescente-o na variável `EMAIL_DOMINIOS_EXTRAS`.
+**Cadastro de nutricionista:** informe nome, e-mail, senha e o código de autorização (segredo `TCC_CODIGO_NUTRICIONISTA`). O código é compartilhado entre os nutricionistas, e a conta também fica liberada na hora.
 
-**Confirmação de e-mail:** toda conta nova só entra depois de clicar no link enviado por e-mail (vale 24 horas). O link nunca aparece na resposta da API.
-
-### Configuração do envio de e-mail (uma vez)
-
-O Worker envia os e-mails pela API do **Resend** (https://resend.com, plano gratuito). Passos:
-
-1. Crie uma conta no Resend e gere uma **API Key**.
-2. Para enviar a partir do seu próprio domínio, adicione-o em *Domains* e cadastre os registros DNS que o Resend indicar. Enquanto isso não for feito, pode usar o remetente de teste `onboarding@resend.dev` (ele só envia para o e-mail da própria conta Resend).
-3. Grave os segredos no Cloudflare:
-
-```bash
-npx wrangler secret put RESEND_API_KEY
-npx wrangler secret put EMAIL_REMETENTE        # ex.: Restaurante IFRJ <avisos@seudominio.com>
-```
-
-4. Opcional: `npx wrangler secret put EMAIL_DOMINIOS_EXTRAS` com domínios extras separados por vírgula.
-
-Sem `RESEND_API_KEY`, o cadastro funciona, mas nenhum e-mail sai. Os links aparecem apenas no log do Worker (`npx wrangler tail`). Use isso só para testes.
-
-### Atualizar o banco existente
-
-A versão 3.5 acrescenta a migração `0003_verificacao_email.sql`. Para aplicá-la no banco que já está no ar:
-
-```bash
-npm run db:migrar:remoto
-```
-
-As contas que já existiam continuam válidas, porque ganharam e-mail confirmado automaticamente. A migração também cria uma coluna de preferência de avisos por e-mail (`receber_avisos_email`), que não é mais usada e pode ser ignorada.
+**E-mails aceitos:** provedores comuns (Gmail, Hotmail/Outlook, Yahoo, iCloud, UOL, Terra, IG, Globo, AOL), ProtonMail (`proton.me`, `protonmail.com`, `pm.me`) e DuckMail (`duck.com`, `duckmail.sbs`). Para aceitar outro domínio, use a variável `EMAIL_DOMINIOS_EXTRAS`.
 
 ## 6. Primeiro acesso
 
 1. Abra o site e clique em **Entrar → Cadastre-se**.
 2. Crie a conta da **nutricionista**: escolha *Nutricionista* e informe o código da seção 5.4.
 3. Crie as contas dos **alunos** normalmente (perfil *Aluno*, com matrícula).
-4. A nutricionista entra e é levada ao **Painel**.
+4. O nutricionista entra e é levada ao **Painel**.
 
 ---
 

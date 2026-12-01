@@ -1,4 +1,4 @@
-/* Painel da nutricionista: indicadores, contagens pendentes e cardápio da semana. */
+/* Painel do nutricionista: indicadores, contagens pendentes e cardápio da semana. */
 (function () {
   'use strict';
   const { api, esc, aviso, pronto } = window.Comum;

@@ -2,7 +2,7 @@
    TCC-Res 3.4 — script comum
    - Chamadas à API com token de sessão
    - Menu gerado a partir de uma única lista (mesmo menu em todas as páginas)
-   - Proteção da área da nutricionista (body[data-area="admin"])
+   - Proteção da área do nutricionista (body[data-area="admin"])
    - Utilitários: escapar HTML, datas, mensagens
    Todas as páginas carregam este arquivo antes do script próprio da página.
    ===================================================================== */
@@ -18,7 +18,7 @@
   const MENU_PUBLICO = [
     { href: '/', rotulo: 'Cardápio' },
     { href: '/comentarios.html', rotulo: 'Comentários' },
-    { href: '/formularios.html', rotulo: 'Formulários' },
+    { href: '/formularios.html', rotulo: 'Restrições' },
     { href: '/avisos.html', rotulo: 'Avisos', aviso: true },
     { href: '/contato.html', rotulo: 'Contato' },
   ];
@@ -30,7 +30,7 @@
     { href: '/admin/contagem.html', rotulo: 'Contagem' },
     { href: '/admin/presencas.html', rotulo: 'Presenças' },
     { href: '/admin/comentarios.html', rotulo: 'Comentários' },
-    { href: '/admin/formularios.html', rotulo: 'Formulários' },
+    { href: '/admin/formularios.html', rotulo: 'Restrições' },
     { href: '/admin/avisos.html', rotulo: 'Avisos' },
     { href: '/admin/contato.html', rotulo: 'Contato' },
   ];
@@ -196,7 +196,7 @@
     if (usuario) {
       const primeiroNome = esc(String(usuario.nome || '').split(' ')[0]);
       const painel = usuario.tipoUsuario === 'nutricionista' && area !== 'admin'
-        ? '<a href="/admin/">Área da nutricionista</a>' : '';
+        ? '<a href="/admin/">Área do nutricionista</a>' : '';
       usuarioHtml = `<span>Olá, ${primeiroNome}</span>${painel}<a href="/sair.html">Sair</a>`;
     } else {
       usuarioHtml = '<a href="/login.html">Entrar</a>';
@@ -207,7 +207,7 @@
     topo.innerHTML = `
       <div class="topo-linha">
         <a class="marca" href="${area === 'admin' ? '/admin/' : '/'}">
-          Restaurante IFRJ<small>${area === 'admin' ? 'Área da nutricionista' : 'Campus Pinheiral'}</small>
+          Restaurante IFRJ<small>${area === 'admin' ? 'Área do nutricionista' : 'Campus Pinheiral'}</small>
         </a>
         <button type="button" class="menu-botao" aria-expanded="false" aria-controls="menu-principal">
           <span aria-hidden="true">☰</span> Menu
@@ -293,7 +293,7 @@
       if (usuario.tipoUsuario !== 'nutricionista') {
         document.body.classList.remove('carregando');
         document.querySelector('main')?.insertAdjacentHTML('afterbegin',
-          '<div class="mensagem erro">Esta área é exclusiva da nutricionista. Você será levado à página inicial.</div>');
+          '<div class="mensagem erro">Esta área é exclusiva do nutricionista. Você será levado à página inicial.</div>');
         setTimeout(() => { location.replace('/'); }, 2500);
         rejeitarPronto(new Error('acesso negado'));
         return;

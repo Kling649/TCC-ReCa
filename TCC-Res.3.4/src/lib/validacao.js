@@ -7,6 +7,15 @@ import { HttpErro } from './http.js';
 export const DIAS = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira'];
 export const CATEGORIAS_RESTRICAO = ['Alergia', 'Intolerância', 'Preferência', 'Médica', 'Outra'];
 export const TIPOS_AVISO = ['Informativo', 'Importante', 'Urgente'];
+/** Ordem dos pratos no cardápio, conforme o restaurante. "Outros" fica por último. */
+export const CATEGORIAS_PRATO = [
+  'Carne do dia', 'Opção vegana', 'Guarnição', 'Arroz', 'Arroz integral',
+  'Feijão', 'Salada', 'Refresco', 'Sobremesa', 'Outros',
+];
+export const rankCategoria = (c) => {
+  const i = CATEGORIAS_PRATO.indexOf(c);
+  return i === -1 ? CATEGORIAS_PRATO.length : i;
+};
 export const OPCOES_EXPIRACAO = ['nunca', '1', '3', '7', 'fim-semana'];
 
 /** Normaliza para comparação: sem acento, minúsculo e sem espaços nas pontas. */
@@ -26,6 +35,14 @@ export function diaCanonico(valor) {
 
 export function tipoCanonico(valor) {
   return TIPOS_AVISO.find((t) => chave(t) === chave(valor)) ?? null;
+}
+
+/** Categoria do prato. Vazia = "Outros". Texto fora da lista é recusado. */
+export function categoriaPrato(valor) {
+  if (valor === undefined || valor === null || valor === '') return 'Outros';
+  const achada = CATEGORIAS_PRATO.find((c) => chave(c) === chave(valor));
+  if (!achada) throw new HttpErro(400, 'Categoria do prato inválida.');
+  return achada;
 }
 
 export function categoriaCanonica(valor) {

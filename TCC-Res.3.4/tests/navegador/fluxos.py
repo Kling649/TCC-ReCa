@@ -278,8 +278,6 @@ async def main():
     # Garante as contas de teste (no banco limpo elas não existem).
     api("POST", "/nutricionistas", {"nome": "Nutri Teste", "email": "nutri@gmail.com", "senha": "segredo1", "codigoAutorizacao": "CODIGO-TESTE-E2E"})
     api("POST", "/alunos", {"nome": "Ana Aluna", "email": "ana@gmail.com", "senha": "segredo1", "matricula": "2026001"})
-    confirmar_email_api("nutri@gmail.com")
-    confirmar_email_api("ana@gmail.com")
     _, n = api("POST", "/login", {"email": "nutri@gmail.com", "senha": "segredo1"}); NUTRI = n
     _, a = api("POST", "/login", {"email": "ana@gmail.com", "senha": "segredo1"}); ALUNO = a
     # Massa de dados: 12 comentários (testa "Ver mais" e paginação) e a restrição da aluna

@@ -53,6 +53,7 @@
       descricao: el('descricao').value.trim() || null,
       ingredientes: el('ingredientes').value.trim(),
       modoPreparo: el('modo').value.trim(),
+      categoria: el('categoria').value,
       tempoPreparo: tempo === '' ? null : Number(tempo),
       fotoUrl,
     };
@@ -113,6 +114,7 @@
     el('ingredientes').value = prato.ingredientes || '';
     el('modo').value = prato.modoPreparo || '';
     el('tempo').value = prato.tempoPreparo ?? '';
+    el('categoria').value = prato.categoria || 'Outros';
     fotoAtual = prato.fotoUrl || null;
     if (prato.fotoUrl && /^https:/i.test(prato.fotoUrl)) el('link-foto').value = prato.fotoUrl;
     if (prato.fotoUrl) {

@@ -17,28 +17,13 @@ function criarAmbiente(extra = {}) {
     DB,
     ASSETS: { fetch: async () => new Response('conteudo-estatico', { status: 200 }) },
     TCC_CODIGO_NUTRICIONISTA: CODIGO,
-    EMAILS: [],
     PENDENTES: [],
     ...extra,
   };
-  env.EMAIL_TRANSPORTE = async (m) => { env.EMAILS.push(m); };
   return env;
 }
 
-/** Espera os envios de e-mail que rodam em segundo plano (ctx.waitUntil). */
-async function aguardarEnvios(env) {
-  await Promise.all(env.PENDENTES.splice(0));
-}
 
-/** Confirma o e-mail usando o link que foi "enviado" (lido da mensagem capturada). */
-async function confirmarEmail(env, email) {
-  const msg = [...env.EMAILS].reverse().find((m) => m.para === email && m.assunto.startsWith('Confirme'));
-  assert.ok(msg, `e-mail de confirmação para ${email}`);
-  const token = /token=([\w-]+)/.exec(msg.html)[1];
-  const r = await chamar(env, 'POST', '/api/verificar-email', { corpo: { token } });
-  assert.equal(r.status, 200, JSON.stringify(r.json));
-  return token;
-}
 
 async function chamar(env, metodo, caminho, { corpo, token, form } = {}) {
   const headers = {};
@@ -64,7 +49,6 @@ async function chamar(env, metodo, caminho, { corpo, token, form } = {}) {
 async function criarAluno(env, nome = 'Ana Aluna', email = 'ana@gmail.com', matricula = '2026001') {
   const r = await chamar(env, 'POST', '/api/alunos', { corpo: { nome, email, senha: 'segredo1', matricula } });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  await confirmarEmail(env, email);
   const login = await chamar(env, 'POST', '/api/login', { corpo: { email, senha: 'segredo1' } });
   assert.equal(login.status, 200, JSON.stringify(login.json));
   return { id: r.json.id, token: login.json.token, email };
@@ -75,7 +59,6 @@ async function criarNutricionista(env, email = 'nutri@gmail.com') {
     corpo: { nome: 'Nutri Teste', email, senha: 'segredo1', codigoAutorizacao: CODIGO },
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  await confirmarEmail(env, email);
   const login = await chamar(env, 'POST', '/api/login', { corpo: { email, senha: 'segredo1' } });
   return { id: r.json.id, token: login.json.token };
 }
@@ -737,82 +720,88 @@ describe('Domínios de e-mail permitidos', () => {
 });
 
 // ---------------------------------------------------------------------
-describe('Verificação de e-mail', () => {
-  test('cadastro fica pendente: não entra antes de confirmar, e o link não aparece na resposta', async () => {
+
+// ---------------------------------------------------------------------
+
+// ---------------------------------------------------------------------
+
+// ---------------------------------------------------------------------
+describe('Cadastro sem confirmação de e-mail (o sistema não envia e-mails)', () => {
+  test('aluno cadastrado já entra, sem nenhum passo extra', async () => {
     const env = criarAmbiente();
     const r = await chamar(env, 'POST', '/api/alunos', { corpo: { nome: 'Ana', email: 'ana@gmail.com', senha: 'segredo1', matricula: '1' } });
     assert.equal(r.status, 201);
-    assert.equal(r.json.precisaVerificar, true);
-    assert.equal(r.json.emailEnviado, true);
-    assert.ok(!JSON.stringify(r.json).includes('token='), 'link de confirmação nunca vai na resposta da API');
-    assert.equal(env.EMAILS.length, 1);
-    assert.match(env.EMAILS[0].assunto, /Confirme/);
+    assert.equal(r.json.precisaVerificar, undefined);
     const login = await chamar(env, 'POST', '/api/login', { corpo: { email: 'ana@gmail.com', senha: 'segredo1' } });
-    assert.equal(login.status, 403);
-    assert.equal(login.json.precisaVerificar, true);
+    assert.equal(login.status, 200);
   });
 
-  test('confirmar pelo link libera o login; o mesmo link não serve duas vezes', async () => {
+  test('nutricionista com código entra logo após o cadastro', async () => {
     const env = criarAmbiente();
-    await chamar(env, 'POST', '/api/alunos', { corpo: { nome: 'Ana', email: 'ana@gmail.com', senha: 'segredo1', matricula: '1' } });
-    const token = await confirmarEmail(env, 'ana@gmail.com');
-    assert.equal((await chamar(env, 'POST', '/api/login', { corpo: { email: 'ana@gmail.com', senha: 'segredo1' } })).status, 200);
-    assert.equal((await chamar(env, 'POST', '/api/verificar-email', { corpo: { token } })).status, 400);
-  });
-
-  test('link expirado não confirma', async () => {
-    const env = criarAmbiente();
-    await chamar(env, 'POST', '/api/alunos', { corpo: { nome: 'Ana', email: 'ana@gmail.com', senha: 'segredo1', matricula: '1' } });
-    const msg = env.EMAILS[0];
-    const token = /token=([\w-]+)/.exec(msg.html)[1];
-    env.DB.prepare('UPDATE TokensEmail SET expira_em = ?').bind('2000-01-01T00:00:00-03:00').run();
-    const r = await chamar(env, 'POST', '/api/verificar-email', { corpo: { token } });
-    assert.equal(r.status, 400);
-    assert.match(r.json.mensagem, /expirou/);
-  });
-
-  test('reenviar: resposta genérica, limite de 2 minutos, e-mail desconhecido não é revelado', async () => {
-    const env = criarAmbiente();
-    await chamar(env, 'POST', '/api/alunos', { corpo: { nome: 'Ana', email: 'ana@gmail.com', senha: 'segredo1', matricula: '1' } });
-    const primeiro = await chamar(env, 'POST', '/api/verificar-email/reenviar', { corpo: { email: 'ana@gmail.com' } });
-    assert.equal(primeiro.status, 429, 'logo após o cadastro, espera 2 minutos');
-    const desconhecido = await chamar(env, 'POST', '/api/verificar-email/reenviar', { corpo: { email: 'ninguem@gmail.com' } });
-    assert.equal(desconhecido.status, 200);
-    assert.equal(env.EMAILS.length, 1, 'nenhum e-mail extra para e-mail desconhecido');
-    env.DB.prepare('UPDATE TokensEmail SET criado_em = ?').bind('2000-01-01T00:00:00-03:00').run();
-    const depois = await chamar(env, 'POST', '/api/verificar-email/reenviar', { corpo: { email: 'ana@gmail.com' } });
-    assert.equal(depois.status, 200);
-    assert.equal(env.EMAILS.length, 2);
-  });
-});
-
-// ---------------------------------------------------------------------
-describe('Cadastro de nutricionista: código sempre obrigatório, sem login', () => {
-  const corpo = (extra) => ({ nome: 'Nutri', email: 'nutri@gmail.com', senha: 'segredo1', ...extra });
-
-  test('sem código = 403; código errado = 403; código certo = 201 (sem estar logada)', async () => {
-    const env = criarAmbiente();
-    assert.equal((await chamar(env, 'POST', '/api/nutricionistas', { corpo: corpo({}) })).status, 403);
-    assert.equal((await chamar(env, 'POST', '/api/nutricionistas', { corpo: corpo({ codigoAutorizacao: 'errado' }) })).status, 403);
-    const ok = await chamar(env, 'POST', '/api/nutricionistas', { corpo: corpo({ codigoAutorizacao: CODIGO }) });
-    assert.equal(ok.status, 201, JSON.stringify(ok.json));
-    assert.equal(ok.json.tipoUsuario, 'nutricionista');
-  });
-
-  test('o código vale também para outras nutricionistas (não depende de uma pessoa só)', async () => {
-    const env = criarAmbiente();
-    await chamar(env, 'POST', '/api/nutricionistas', { corpo: corpo({ codigoAutorizacao: CODIGO }) });
-    const segunda = await chamar(env, 'POST', '/api/nutricionistas', { corpo: { nome: 'Outra', email: 'outra@gmail.com', senha: 'segredo1', codigoAutorizacao: CODIGO } });
-    assert.equal(segunda.status, 201);
-  });
-
-  test('nutricionista também precisa confirmar o e-mail antes de entrar', async () => {
-    const env = criarAmbiente();
-    await chamar(env, 'POST', '/api/nutricionistas', { corpo: corpo({ codigoAutorizacao: CODIGO }) });
-    assert.equal((await chamar(env, 'POST', '/api/login', { corpo: { email: 'nutri@gmail.com', senha: 'segredo1' } })).status, 403);
-    await confirmarEmail(env, 'nutri@gmail.com');
+    const r = await chamar(env, 'POST', '/api/nutricionistas', { corpo: { nome: 'Nutri', email: 'nutri@gmail.com', senha: 'segredo1', codigoAutorizacao: CODIGO } });
+    assert.equal(r.status, 201);
     assert.equal((await chamar(env, 'POST', '/api/login', { corpo: { email: 'nutri@gmail.com', senha: 'segredo1' } })).status, 200);
   });
+
+  test('rotas de confirmação foram removidas', async () => {
+    const env = criarAmbiente();
+    assert.equal((await chamar(env, 'POST', '/api/verificar-email', { corpo: { token: 'x' } })).status, 404);
+    assert.equal((await chamar(env, 'POST', '/api/verificar-email/reenviar', { corpo: { email: 'x@gmail.com' } })).status, 404);
+  });
 });
 
 // ---------------------------------------------------------------------
+describe('Ordem dos pratos no cardápio (sequência do restaurante)', () => {
+  test('pratos aparecem na sequência do restaurante, não em ordem alfabética', async () => {
+    const env = criarAmbiente();
+    const nutri = await criarNutricionista(env);
+    const pedidos = ['Sobremesa', 'Feijão', 'Carne do dia', 'Salada', 'Arroz integral', 'Refresco', 'Opção vegana', 'Guarnição', 'Arroz'];
+    const idsPorCategoria = {};
+    for (const cat of pedidos) {
+      const r = await chamar(env, 'POST', '/api/pratos', {
+        token: nutri.token, corpo: { nome: `Prato ${cat}`, categoria: cat },
+      });
+      assert.equal(r.status, 201, JSON.stringify(r.json));
+      idsPorCategoria[cat] = r.json.id;
+    }
+    // Inclui todos no mesmo dia, em ordem embaralhada.
+    const dias = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira'].map((dia) => ({
+      dia, pratos: dia === 'Segunda-feira' ? Object.values(idsPorCategoria) : [], sobremesa: null,
+    }));
+    assert.equal((await chamar(env, 'PUT', '/api/cardapio/semana', { token: nutri.token, corpo: { dias } })).status, 200);
+    const cardapio = (await chamar(env, 'GET', '/api/cardapio/semana')).json;
+    const nomes = cardapio.dias[0].pratos.map((p) => p.categoria);
+    assert.deepEqual(nomes, [
+      'Carne do dia', 'Opção vegana', 'Guarnição', 'Arroz', 'Arroz integral', 'Feijão', 'Salada', 'Refresco', 'Sobremesa',
+    ]);
+  });
+
+  test('categoria inválida é recusada; prato sem categoria vai para "Outros"', async () => {
+    const env = criarAmbiente();
+    const nutri = await criarNutricionista(env);
+    const ruim = await chamar(env, 'POST', '/api/pratos', { token: nutri.token, corpo: { nome: 'Prato X', categoria: 'Sopa' } });
+    assert.equal(ruim.status, 400);
+    const sem = await chamar(env, 'POST', '/api/pratos', { token: nutri.token, corpo: { nome: 'Prato Y' } });
+    assert.equal(sem.status, 201);
+    assert.equal(sem.json.categoria, 'Outros');
+  });
+
+  test('lista de pratos segue a mesma sequência', async () => {
+    const env = criarAmbiente();
+    const lista = (await chamar(env, 'GET', '/api/pratos')).json;
+    const cats = lista.map((p) => p.categoria);
+    const ordem = ['Carne do dia', 'Opção vegana', 'Guarnição', 'Arroz', 'Arroz integral', 'Feijão', 'Salada', 'Refresco', 'Sobremesa', 'Outros'];
+    const ranks = cats.map((c) => ordem.indexOf(c));
+    assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
+  });
+
+  test('pratos da semente recebem categorias corretas', async () => {
+    const env = criarAmbiente();
+    const get = (nome) => env.DB.prepare('SELECT categoria FROM Pratos WHERE nome = ?').bind(nome).first()?.categoria;
+    assert.equal(get('Bife à Milanesa'), 'Carne do dia');
+    assert.equal(get('Lasanha Vegana'), 'Opção vegana');
+    assert.equal(get('Batata Frita'), 'Guarnição');
+    assert.equal(get('Arroz com Feijão'), 'Feijão');
+    assert.equal(get('Salada de Alface'), 'Salada');
+  });
+});

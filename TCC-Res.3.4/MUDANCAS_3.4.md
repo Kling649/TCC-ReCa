@@ -94,7 +94,7 @@ O banco foi adaptado de MySQL para SQLite (D1). **Nomes de tabelas e colunas for
 | Termo | Significado | Cálculo |
 |---|---|---|
 | **Declarados** | alunos que agendaram aquele dia na semana | contagem de `PresencasMarcadas` na semana |
-| **Efetivados** | pessoas que almoçaram de fato | valor informado pela nutricionista |
+| **Efetivados** | pessoas que almoçaram de fato | valor informado pelo nutricionista |
 | **Excedente** | efetivados acima dos declarados | `max(0, efetivados − declarados)` |
 | **Faltas** | declarados que não vieram | `max(0, declarados − efetivados)` |
 
@@ -102,7 +102,7 @@ O banco foi adaptado de MySQL para SQLite (D1). **Nomes de tabelas e colunas for
 - As médias consideram apenas os dias registrados. Os declarados consideram os 5 dias.
 - O agendamento vale para a **semana atual** (segunda a sexta, fuso de Brasília). Um dia que já passou não pode mais ser agendado.
 - Aos sábados e domingos, os agendamentos da semana ficam encerrados até a segunda-feira.
-- A nutricionista pode ver semanas anteriores pelas setas.
+- O nutricionista pode ver semanas anteriores pelas setas.
 
 **Tela da contagem:** escolhe o dia pelos botões, vê os declarados em destaque e ajusta os efetivados com botões de 84 px (+ e −), digitação direta, atalhos (+5, +10, igual aos declarados, zerar) e prévia imediata de excedente ou faltas. Pede confirmação quando há declarados e a diferença é de pelo menos 10 pessoas **e** de 30% ou mais dos declarados. Tem "Salvar e ir para o próximo dia" e aviso se houver alteração não salva.
 
@@ -114,7 +114,7 @@ O banco foi adaptado de MySQL para SQLite (D1). **Nomes de tabelas e colunas for
 - Mostram os **3 mais recentes** com média geral e total.
 - Quando há mais, aparece **"Ver mais comentários (N)"**, que abre uma janela com **todos**, filtro por dia da semana (com contador em cada dia) e **"Carregar mais"** em blocos de 10.
 - Formulário com botões de estrela (1 a 5), contador de caracteres e validação visível.
-- Na área da nutricionista: resumo geral, **média por dia**, filtro por dia, nome e matrícula de quem comentou (ou "Anônimo"), e carregamento por página.
+- Na área do nutricionista: resumo geral, **média por dia**, filtro por dia, nome e matrícula de quem comentou (ou "Anônimo"), e carregamento por página.
 
 ### 5.2. Avisos
 - Tipo de aviso (Informativo, Importante, Urgente), com cores diferentes.
@@ -126,7 +126,7 @@ O banco foi adaptado de MySQL para SQLite (D1). **Nomes de tabelas e colunas for
 - Catálogo padronizado (9 itens em 4 categorias). Nutricionista pode cadastrar novos tipos, que aparecem no formulário na categoria escolhida.
 - Formulário com botões Sim/Não, opções agrupadas por categoria e campo de detalhes. Não deixa enviar sem marcar uma opção ou descrever a restrição.
 - **Um registro ativo por aluno**: a resposta mais recente aparece na lista, com o número de envios.
-- Área da nutricionista: totais (com e sem restrição), **alunos por restrição** (clicar filtra) e lista com etiquetas.
+- Área do nutricionista: totais (com e sem restrição), **alunos por restrição** (clicar filtra) e lista com etiquetas.
 
 ### 5.4. Cardápio
 - **Editor novo:** em vez da lista de seleção múltipla (difícil no celular), cada prato é um botão que se marca com um toque. Sobremesa por dia. Barra fixa com "Salvar cardápio da semana". Aviso de alterações não salvas.
@@ -138,7 +138,7 @@ O banco foi adaptado de MySQL para SQLite (D1). **Nomes de tabelas e colunas for
 - Foto por **arquivo** (quando o R2 estiver configurado) ou por **link https://**.
 - Opção de incluir o prato em um dia do cardápio ao cadastrar.
 
-### 5.6. Painel da nutricionista (novo)
+### 5.6. Painel do nutricionista (novo)
 - Cinco indicadores: declarados, efetivados, comentários (com média), restrições e avisos ativos.
 - **Pendências:** lista os dias já encerrados que ainda não foram contados.
 - Cardápio da semana resumido e atalhos para as ações mais usadas.
@@ -185,7 +185,7 @@ O banco foi adaptado de MySQL para SQLite (D1). **Nomes de tabelas e colunas for
 | `POST /api/comentarios` | mantido; agora exige dia e nota válidos |
 | `GET /api/comentarios/admin` | **resposta mudou**: paginada, com nome, matrícula e resumo |
 | `GET /api/restricoes` | **resposta mudou**: objetos com `categoria` |
-| `POST /api/restricoes` | mantido, mas só para a nutricionista; cria apenas o tipo de restrição (não vincula a aluno) |
+| `POST /api/restricoes` | mantido, mas só para o nutricionista; cria apenas o tipo de restrição (não vincula a aluno) |
 | `POST /api/formularios/restricao` | **corpo mudou**: `restricoes` (ids do catálogo) e `descricao`; sem `tipoRestricao` |
 | `GET /api/formularios/restricao/admin` | **resposta mudou**: paginada, um por aluno, com resumo |
 | `GET /api/avisos` | mantido; campos em camelCase e com `tipo` |
@@ -244,7 +244,7 @@ Arquivos duplicados da raiz do projeto antigo (cópias desatualizadas) não fora
 - **Senhas:** PBKDF2-SHA256 com sal (100 mil iterações, o máximo do Cloudflare). Hashes antigos SHA-256 (sem sal) continuam aceitos e são atualizados no próximo login.
 - **Comparação do código de nutricionista** em tempo constante.
 - **Sessões** gravadas no banco, com validade de 8 horas. Expiram e podem ser encerradas no logout.
-- **Segredo:** o código da nutricionista fica no Cloudflare (`wrangler secret`) ou no `.dev.vars` local, fora do repositório.
+- **Segredo:** o código do nutricionista fica no Cloudflare (`wrangler secret`) ou no `.dev.vars` local, fora do repositório.
 - **Senha do MySQL:** o 3.3 gravava a senha real no `appsettings.json`. Recomendo **trocar essa senha**, porque ela já foi para o zip e para o repositório. Esta versão não usa esse arquivo.
 
 ---

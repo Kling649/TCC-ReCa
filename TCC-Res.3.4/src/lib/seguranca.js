@@ -85,7 +85,7 @@ export async function verificarSenha(senha, armazenado) {
   return false;
 }
 
-/** Compara dois textos (ex.: código da nutricionista) sem vazar o tamanho nem o conteúdo. */
+/** Compara dois textos (ex.: código do nutricionista) sem vazar o tamanho nem o conteúdo. */
 export async function textosIguais(a, b) {
   const [x, y] = await Promise.all([
     crypto.subtle.digest('SHA-256', codificador.encode(String(a))),

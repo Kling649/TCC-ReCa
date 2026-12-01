@@ -13,6 +13,7 @@
         ${foto}
         <div class="cartao-prato-corpo">
           <h3>${esc(p.nome)}</h3>
+          <p class="nota">Categoria: ${esc(p.categoria || 'Outros')}</p>
           ${p.descricao ? `<p>${esc(p.descricao)}</p>` : '<p class="pendente">Sem descrição</p>'}
           ${p.tempoPreparo ? `<p class="nota">⏱ ${esc(p.tempoPreparo)} min de preparo</p>` : ''}
         </div>

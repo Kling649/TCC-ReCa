@@ -1,4 +1,8 @@
 # TCC-Res 3.5 — registro de mudanças
+> **Ordem do cardápio:** cada prato tem uma categoria, e o cardápio mostra os pratos nesta sequência: Carne do dia, Opção vegana, Guarnição, Arroz, Arroz integral, Feijão, Salada, Refresco, Sobremesa. Pratos sem categoria ficam em "Outros", no fim. A sobremesa continua aparecendo como faixa própria no fim do card. A categoria é definida em "Cadastrar/Editar prato" (migração 0004).
+
+> **Atualização posterior:** a confirmação de e-mail foi removida, porque o sistema não envia e-mails. Contas novas são liberadas na hora do cadastro. A página de confirmação e o reenvio foram retirados, e o menu "Formulários" passou a se chamar "Restrições". A lista de domínios aceitos foi mantida. A tabela `TokensEmail` (migração 0003) continua no banco, sem uso.
+
 
 Esta versão corrige os problemas relatados na 3.4.2 e acrescenta a verificação de e-mail no cadastro. O que mudou em relação à 3.4 está listado abaixo; para o histórico completo da 3.3 para a 3.4, veja `MUDANCAS_3.4.md`.
 
@@ -15,8 +19,8 @@ Esta versão corrige os problemas relatados na 3.4.2 e acrescenta a verificaçã
 - A página nunca fica invisível: aparece no máximo 6 segundos depois de carregar, mesmo que algo falhe.
 
 ### 1.2. Código de nutricionista
-- O código de autorização **é sempre obrigatório** para criar conta de nutricionista. O código é compartilhado entre as nutricionistas, para que a troca de pessoa não dependa de uma única.
-- A nutricionista se cadastra **sozinha**, sem precisar estar logada. (Na versão anterior, só uma nutricionista logada podia criar outra; essa regra foi removida a pedido.)
+- O código de autorização **é sempre obrigatório** para criar conta de nutricionista. O código é compartilhado entre os nutricionistas, para que a troca de pessoa não dependa de uma única.
+- O nutricionista se cadastra **sozinha**, sem precisar estar logada. (Na versão anterior, só um nutricionista logado podia criar outra; essa regra foi removida a pedido.)
 - A opção "Nutricionista" aparece sempre na tela de cadastro, e o campo do código aparece junto.
 
 ### 1.3. Custo do hash de senha (possível estouro de CPU no plano gratuito)

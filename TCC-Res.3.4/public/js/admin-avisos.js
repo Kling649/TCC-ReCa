@@ -1,4 +1,4 @@
-/* Avisos da nutricionista: publicar (com tipo e expiração) e encerrar avisos. */
+/* Avisos do nutricionista: publicar (com tipo e expiração) e encerrar avisos. */
 (function () {
   'use strict';
   const { api, esc, aviso, formatarDataHora, pronto } = window.Comum;

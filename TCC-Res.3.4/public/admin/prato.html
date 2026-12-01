@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Cadastrar prato — Área da nutricionista</title>
+  <title>Cadastrar prato — Área do nutricionista</title>
   <link rel="stylesheet" href="/css/estilo.css">
 </head>
 <body class="carregando" data-area="admin">
@@ -19,6 +19,22 @@
           <label for="nome">Nome do prato</label>
           <input id="nome" maxlength="150" placeholder="Ex.: Strogonoff de frango">
           <span class="erro-campo" data-erro-para="nome" hidden></span>
+        </div>
+
+        <div class="campo" id="campo-categoria">
+          <label for="categoria">Categoria (define a ordem no cardápio)</label>
+          <select id="categoria">
+            <option value="Carne do dia">Carne do dia</option>
+            <option value="Opção vegana">Opção vegana</option>
+            <option value="Guarnição">Guarnição</option>
+            <option value="Arroz">Arroz</option>
+            <option value="Arroz integral">Arroz integral</option>
+            <option value="Feijão">Feijão</option>
+            <option value="Salada">Salada</option>
+            <option value="Refresco">Refresco</option>
+            <option value="Sobremesa">Sobremesa</option>
+            <option value="Outros">Outros</option>
+          </select>
         </div>
 
         <div class="campo" id="campo-descricao">

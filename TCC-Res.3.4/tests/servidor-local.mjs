@@ -5,7 +5,7 @@
 // Uso:  npm run dev:local   e depois abra  http://localhost:8787
 
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, statSync, appendFileSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker from '../src/index.js';
@@ -29,15 +29,9 @@ function lerVariaveisLocais() {
 const DB = criarD1Local(join(RAIZ, '.dados-local', 'recadb.sqlite'));
 const migracoes = aplicarMigrations(DB);
 const variaveis = lerVariaveisLocais();
-// E-mails locais: em vez de sair pela internet, são gravados em .dados-local/emails.jsonl.
-// Assim você (e os testes) leem o link de confirmação sem configurar o Resend.
-const ARQUIVO_EMAILS = join(RAIZ, '.dados-local', 'emails.jsonl');
 const env = {
   DB,
   TCC_CODIGO_NUTRICIONISTA: process.env.TCC_CODIGO_NUTRICIONISTA || variaveis.TCC_CODIGO_NUTRICIONISTA || 'CODIGO-LOCAL',
-  EMAIL_TRANSPORTE: async (mensagem) => {
-    appendFileSync(ARQUIVO_EMAILS, JSON.stringify({ ...mensagem, quando: new Date().toISOString() }) + '\n');
-  },
 };
 
 const TIPOS = {
@@ -109,7 +103,9 @@ const servidor = createServer(async (req, res) => {
     return;
   }
 
-  const achado = arquivoEstatico(url.pathname);
+  // Como o Cloudflare: /pagina serve /pagina.html quando ele existe (URL limpa).
+  let achado = arquivoEstatico(url.pathname);
+  if (!achado && !url.pathname.endsWith('/')) achado = arquivoEstatico(url.pathname + '.html');
   if (!achado) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Página não encontrada');
@@ -122,7 +118,6 @@ const servidor = createServer(async (req, res) => {
 servidor.listen(PORTA, () => {
   console.log(`TCC-Res 3.4 (desenvolvimento local) em http://localhost:${PORTA}`);
   console.log(`Banco local: .dados-local/recadb.sqlite (migrações aplicadas agora: ${migracoes.length ? migracoes.join(', ') : 'nenhuma'})`);
-  console.log(`E-mails locais: ${ARQUIVO_EMAILS}`);
   if (env.TCC_CODIGO_NUTRICIONISTA === 'CODIGO-LOCAL') {
     console.log('Aviso: usando o código de nutricionista de teste "CODIGO-LOCAL". Crie .dev.vars para mudar.');
   }
